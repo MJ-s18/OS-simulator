@@ -180,7 +180,7 @@ function renderRaceState() {
 
                         <div class="mt-3.5 space-y-1.5">
                             <div class="flex items-center justify-between text-[10px] font-mono text-[#A0A0A0]">
-                                <span>Cola vacía: ${l.live.finishedCount}/${processes.length} procesos</span>
+                                <span>Terminados: ${l.live.finishedCount}/${processes.length} procesos</span>
                                 <span>${progressPct}%</span>
                             </div>
                             <div class="w-full h-1.5 bg-[#0A0A0A] rounded-full overflow-hidden border border-[#2A2A2A]">
@@ -364,7 +364,7 @@ function renderComparison() {
     const tbody = document.getElementById('compare-table-body');
     if (tbody) {
         tbody.innerHTML = results.map(r => {
-            const isWin = processes.length > 0 && r.label === winner.label;
+            const isWin = processes.length > 0 && Math.abs(r[rank] - winner[rank]) < 1e-9;
             return `
                 <tr class="${isWin ? 'bg-[#FFD600]/10' : 'hover:bg-[#1C1C1C]'} transition-colors">
                     <td class="py-3 px-5 font-semibold text-[#F5F5F5] whitespace-nowrap">
