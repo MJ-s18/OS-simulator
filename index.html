@@ -1,0 +1,1097 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+    <meta name="theme-color" content="#0A0A0A">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OS Scheduler Studio | Simulador de Planificación de CPU (FIFO · SJF · RP)</title>
+
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        canvas: '#0A0A0A',
+                        surface: '#141414',
+                        elevated: '#1C1C1C',
+                        stroke: '#2A2A2A',
+                        electric: '#FFD600',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js CDN -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7"></script>
+
+    <!-- Lucide Icons CDN -->
+    <script src="https://unpkg.com/lucide@0.468.0"></script>
+
+    <link rel="stylesheet" href="css/styles.css">
+</head>
+<body class="bg-[#0A0A0A] text-[#F5F5F5] min-h-screen flex flex-col">
+
+    <!-- ========================================== -->
+    <!-- BARRA PRINCIPAL (CYBER-TERMINAL)           -->
+    <!-- ========================================== -->
+    <header class="sticky top-0 z-30 bg-[#0A0A0A]/90 backdrop-blur-md border-b border-[#2A2A2A]">
+        <div class="max-w-[1460px] mx-auto px-4 sm:px-6 lg:px-10 py-3 sm:py-0 sm:h-[72px] flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5">
+            <!-- Logo -->
+            <div class="flex items-center gap-3 shrink-0">
+                <div class="w-9 h-9 rounded-xl bg-[#FFD600] flex items-center justify-center shadow-[0_0_18px_rgba(255,214,0,0.28)]">
+                    <i data-lucide="cpu" class="w-5 h-5 text-[#0A0A0A]"></i>
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-extrabold tracking-tight text-[#F5F5F5] leading-none">
+                        OS Scheduler <span class="text-[#FFD600]">Studio</span>
+                    </h1>
+                    <p class="text-[11px] font-mono text-[#A0A0A0] hidden sm:block mt-0.5">FIFO · SJF/SRTF · RP (Round Robin)</p>
+                </div>
+            </div>
+
+            <!-- Selector de Vista Principal (Individual + Carrera Simultánea + Comparativa + Guía) -->
+            <nav class="order-last lg:order-none w-full lg:w-auto grid grid-cols-4 sm:flex items-center gap-1 bg-[#141414] p-1 rounded-xl border border-[#2A2A2A]">
+                <button onclick="switchMainTab('simulator')" id="main-tab-simulator" class="main-tab justify-center px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all flex items-center gap-1.5">
+                    <i data-lucide="terminal" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span class="truncate">Estudio</span>
+                </button>
+                <button onclick="switchMainTab('race')" id="main-tab-race" class="main-tab justify-center px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all flex items-center gap-1.5">
+                    <i data-lucide="zap" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span class="truncate">Carrera 3x</span>
+                </button>
+                <button onclick="switchMainTab('compare')" id="main-tab-compare" class="main-tab justify-center px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all flex items-center gap-1.5">
+                    <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span class="truncate">Comparativa</span>
+                </button>
+                <button onclick="switchMainTab('guide')" id="main-tab-guide" class="main-tab justify-center px-2 sm:px-3.5 py-1.5 rounded-lg text-[11px] sm:text-xs font-semibold transition-all flex items-center gap-1.5">
+                    <i data-lucide="book-open" class="w-3.5 h-3.5 shrink-0"></i>
+                    <span class="truncate">Guía</span>
+                </button>
+            </nav>
+
+            <!-- Acciones derechas -->
+            <div class="flex items-center gap-2 shrink-0">
+                <button onclick="toggleOnboarding(true)" title="Ver resumen de inicio" class="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-semibold text-[#A0A0A0] hover:text-[#F5F5F5] bg-[#141414] hover:bg-[#1C1C1C] border border-[#2A2A2A] transition-colors">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5 text-[#FFD600]"></i>
+                    <span>Inicio</span>
+                </button>
+                <button onclick="startTour()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-[#0A0A0A] bg-[#FFD600] hover:bg-[#FFE64D] shadow-[0_0_14px_rgba(255,214,0,0.22)] transition-colors">
+                    <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                    <span class="hidden sm:inline">Tour</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- ========================================== -->
+    <!-- CONTENIDO PRINCIPAL                        -->
+    <!-- ========================================== -->
+    <main class="flex-1 max-w-[1460px] w-full mx-auto px-4 sm:px-6 lg:px-10 py-7 sm:py-10 space-y-10">
+
+        <!-- TARJETA COLAPSABLE DE BIENVENIDA -->
+        <section id="onboarding-card" class="bg-gradient-to-r from-[#141414] via-[#1C1C1C] to-[#141414] rounded-2xl border border-[#FFD600]/40 p-5 sm:p-6 shadow-[0_0_28px_rgba(255,214,0,0.08)]">
+            <div class="flex items-start justify-between gap-4">
+                <div class="space-y-1.5">
+                    <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-bold bg-[#FFD600]/15 text-[#FFD600] border border-[#FFD600]/30">
+                        <i data-lucide="terminal" class="w-3 h-3"></i>
+                        MODO DIDÁCTICO ACTIVO
+                    </div>
+                    <h2 class="text-base font-bold text-[#F5F5F5]">Domina FIFO, SJF y RP (Round Robin) paso a paso</h2>
+                    <div class="flex flex-wrap gap-2 pt-1">
+                        <button onclick="startTour()" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#FFD600] hover:bg-[#FFE64D] text-[#0A0A0A] text-xs font-bold">
+                            <i data-lucide="route" class="w-3.5 h-3.5"></i>Iniciar tour guiado
+                        </button>
+                        <button onclick="switchMainTab('race')" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#1C1C1C] hover:bg-[#2A2A2A] border border-[#2A2A2A] text-[#F5F5F5] text-xs font-semibold">
+                            <i data-lucide="zap" class="w-3.5 h-3.5 text-[#FFD600]"></i>Probar Carrera Simultánea
+                        </button>
+                    </div>
+                </div>
+                <button onclick="toggleOnboarding(false)" class="p-1.5 rounded-lg text-[#A0A0A0] hover:text-[#F5F5F5] hover:bg-[#2A2A2A] transition-colors" title="Ocultar bienvenida">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3.5 mt-4">
+                <div class="bg-[#0A0A0A] p-3.5 rounded-xl border border-[#2A2A2A]">
+                    <span class="text-xs font-bold text-[#FFD600] block mb-1">1. Ejemplos de 1 Clic</span>
+                    <p class="text-xs text-[#A0A0A0] leading-relaxed">Carga <strong class="text-[#F5F5F5]">Básico (t=0)</strong>, <strong class="text-[#F5F5F5]">Efecto Convoy</strong> o <strong class="text-[#F5F5F5]">Empates y Variadas</strong>, o ingresa tus propios procesos.</p>
+                </div>
+                <div class="bg-[#0A0A0A] p-3.5 rounded-xl border border-[#2A2A2A]">
+                    <span class="text-xs font-bold text-[#FFD600] block mb-1">2. FIFO, SJF/SRTF y RP</span>
+                    <p class="text-xs text-[#A0A0A0] leading-relaxed">Activa o desactiva la <strong class="text-[#F5F5F5]">Expropiación</strong> y ajusta el <strong class="text-[#F5F5F5]">Quantum Q</strong> de RP (Round Robin).</p>
+                </div>
+                <div class="bg-[#0A0A0A] p-3.5 rounded-xl border border-[#2A2A2A]">
+                    <span class="text-xs font-bold text-[#FFD600] block mb-1">3. Terminal + Carrera 3x</span>
+                            <p class="text-xs text-[#A0A0A0] leading-relaxed">Lee cada cálculo de <strong class="text-[#F5F5F5]">CT, TAT y WT</strong> en la Terminal Narradora o compara FIFO, SJF, SRTF y RP en <strong class="text-[#F5F5F5]">Carrera 3x</strong>.</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- VISTA 1: INDIVIDUAL (MODO ESTUDIO)         -->
+        <!-- ========================================== -->
+        <div id="view-simulator" class="grid grid-cols-1 lg:grid-cols-12 gap-8 xl:gap-10 items-start">
+
+            <!-- COLUMNA IZQUIERDA (PASOS 1 Y 2) -->
+            <div class="lg:col-span-5 xl:col-span-4 space-y-8 min-w-0">
+
+                <!-- PASO 1: PROCESOS Y EJEMPLOS DIDÁCTICOS -->
+                <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] overflow-hidden">
+                    <div class="p-4 sm:p-5 border-b border-[#2A2A2A] space-y-4">
+                        <div class="flex items-center justify-between">
+                            <div class="flex items-center gap-2.5">
+                                <span class="w-6 h-6 rounded-lg bg-[#FFD600] text-[#0A0A0A] text-xs font-extrabold flex items-center justify-center">1</span>
+                                <h2 class="text-sm font-bold text-[#F5F5F5]">Procesos y Ejemplos</h2>
+                            </div>
+                            <button onclick="clearAllProcesses()" title="Vaciar lista" class="text-[11px] font-medium text-[#A0A0A0] hover:text-rose-400 transition-colors flex items-center gap-1">
+                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                                Limpiar
+                            </button>
+                        </div>
+
+                        <!-- Selector de modo -->
+                        <div class="space-y-2">
+                            <div class="grid grid-cols-2 gap-1 bg-[#0A0A0A] p-1 rounded-xl border border-[#2A2A2A] text-xs font-semibold">
+                                <button id="mode-demo" onclick="setMode('demo')" class="py-2 rounded-lg flex items-center justify-center gap-1.5 transition-colors">
+                                    <i data-lucide="flask-conical" class="w-3.5 h-3.5"></i>Ejemplos
+                                </button>
+                                <button id="mode-custom" onclick="setMode('custom')" class="py-2 rounded-lg flex items-center justify-center gap-1.5 transition-colors">
+                                    <i data-lucide="pencil-line" class="w-3.5 h-3.5"></i>Mis datos
+                                </button>
+                            </div>
+                            <p id="mode-hint" class="text-[11px] text-[#A0A0A0] leading-relaxed"></p>
+                        </div>
+
+                        <!-- Ejemplos Didácticos Precargados (1 clic) -->
+                        <div id="demo-presets" class="space-y-2">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-[#FFD600] block">Ejemplos Didácticos (1 clic):</span>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <button onclick="loadPreset('basic')" class="text-left p-2.5 rounded-xl bg-[#0A0A0A] hover:bg-[#1C1C1C] border border-[#2A2A2A] hover:border-[#FFD600]/60 transition-colors">
+                                    <span class="text-xs font-bold text-[#FFD600] block">1. Básico (t=0)</span>
+                                    <span class="text-[11px] text-[#A0A0A0] block mt-0.5">Todos llegan en t=0</span>
+                                </button>
+                                <button onclick="loadPreset('convoy')" class="text-left p-2.5 rounded-xl bg-[#0A0A0A] hover:bg-[#1C1C1C] border border-[#2A2A2A] hover:border-[#FFD600]/60 transition-colors">
+                                    <span class="text-xs font-bold text-[#F5F5F5] block">2. Efecto Convoy</span>
+                                    <span class="text-[11px] text-[#A0A0A0] block mt-0.5">1 largo en t=0 + cortos</span>
+                                </button>
+                                <button onclick="loadPreset('ties')" class="text-left p-2.5 rounded-xl bg-[#0A0A0A] hover:bg-[#1C1C1C] border border-[#2A2A2A] hover:border-[#FFD600]/60 transition-colors">
+                                    <span class="text-xs font-bold text-[#F5F5F5] block">3. Empates y Variadas</span>
+                                    <span class="text-[11px] text-[#A0A0A0] block mt-0.5">Prueba RP y SRTF</span>
+                                </button>
+                                <button onclick="generateRandomProcesses()" class="text-left p-2.5 rounded-xl bg-[#0A0A0A] hover:bg-[#1C1C1C] border border-[#2A2A2A] hover:border-emerald-400/60 transition-colors">
+                                    <span class="text-xs font-bold text-emerald-400 block">+ Aleatorio</span>
+                                    <span class="text-[11px] text-[#A0A0A0] block mt-0.5">Generar nuevo caso</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Formulario compacto -->
+                        <form onsubmit="addProcess(event)" class="pt-4 border-t border-[#2A2A2A] space-y-3.5">
+                            <div class="grid grid-cols-12 gap-3">
+                                <div class="col-span-4">
+                                    <label class="block text-[11px] font-semibold text-[#A0A0A0] mb-1.5">ID</label>
+                                    <input type="text" id="input-name" placeholder="P5" maxlength="8" class="w-full px-3 py-2 text-xs font-mono bg-[#0A0A0A] border border-[#2A2A2A] text-[#F5F5F5] rounded-lg focus:outline-none focus:border-[#FFD600]">
+                                </div>
+                                <div class="col-span-4">
+                                    <label class="flex items-center gap-1 text-[11px] font-semibold text-[#A0A0A0] mb-1.5">
+                                        Llegada (AT)
+                                        <span class="tip-wrap cursor-help text-[#A0A0A0] hover:text-[#FFD600]">
+                                            <i data-lucide="help-circle" class="w-3 h-3"></i>
+                                            <span class="tip-box bg-[#0A0A0A] text-[#F5F5F5] border border-[#FFD600]/50 p-2.5 rounded-xl text-[11px] font-normal shadow-xl">
+                                    <strong class="text-[#FFD600] block mb-0.5">Tiempo de llegada (AT)</strong>
+                                                Instante t en el que el proceso entra a la cola de listos.
+                                            </span>
+                                        </span>
+                                    </label>
+                                    <input type="number" id="input-arrival" min="0" max="100" value="0" required class="w-full px-3 py-2 text-xs font-mono bg-[#0A0A0A] border border-[#2A2A2A] text-[#F5F5F5] rounded-lg focus:outline-none focus:border-[#FFD600]">
+                                </div>
+                                <div class="col-span-4">
+                                    <label class="flex items-center gap-1 text-[11px] font-semibold text-[#A0A0A0] mb-1.5">
+                                        Ráfaga (BT)
+                                        <span class="tip-wrap cursor-help text-[#A0A0A0] hover:text-[#FFD600]">
+                                            <i data-lucide="help-circle" class="w-3 h-3"></i>
+                                            <span class="tip-box bg-[#0A0A0A] text-[#F5F5F5] border border-[#FFD600]/50 p-2.5 rounded-xl text-[11px] font-normal shadow-xl">
+                                    <strong class="text-[#FFD600] block mb-0.5">Ráfaga de CPU (BT)</strong>
+                                                Unidades de tiempo que necesita el proceso para terminar.
+                                            </span>
+                                        </span>
+                                    </label>
+                                    <input type="number" id="input-burst" min="1" max="50" value="4" required class="w-full px-3 py-2 text-xs font-mono bg-[#0A0A0A] border border-[#2A2A2A] text-[#F5F5F5] rounded-lg focus:outline-none focus:border-[#FFD600]">
+                                </div>
+                            </div>
+                            <button type="submit" class="w-full py-2.5 bg-[#FFD600] hover:bg-[#FFE64D] text-[#0A0A0A] text-xs font-bold rounded-xl transition-colors flex items-center justify-center gap-1.5">
+                                <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                                Agregar Proceso
+                            </button>
+                        </form>
+                    </div>
+
+                    <!-- Lista Editable de Procesos -->
+                    <div class="overflow-x-auto max-h-[240px] overflow-y-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead class="bg-[#0A0A0A] sticky top-0 z-10 border-b border-[#2A2A2A]">
+                                <tr class="text-[10px] font-bold text-[#A0A0A0] uppercase">
+                                    <th class="py-3 px-4">Proceso</th>
+                                    <th class="py-3 px-2.5 text-center">Llegada (AT)</th>
+                                    <th class="py-3 px-2.5 text-center">Ráfaga (BT)</th>
+                                    <th class="py-3 px-3"></th>
+                                </tr>
+                            </thead>
+                            <tbody id="process-list-body" class="divide-y divide-[#2A2A2A]/70 text-xs"></tbody>
+                        </table>
+                    </div>
+                </section>
+
+                <!-- PASO 2: ALGORITMO E INTERRUPTOR DE EXPROPIACIÓN -->
+                <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 sm:p-6 space-y-5">
+                    <div class="flex items-center gap-2.5">
+                        <span class="w-6 h-6 rounded-lg bg-[#FFD600] text-[#0A0A0A] text-xs font-extrabold flex items-center justify-center">2</span>
+                        <h2 class="text-sm font-bold text-[#F5F5F5]">Algoritmo y Expropiación</h2>
+                    </div>
+
+                    <!-- Selector de 3 Algoritmos: FIFO, SJF, RP (Round Robin) -->
+                    <div class="grid grid-cols-1 gap-2.5">
+                        <button onclick="selectAlgorithm('FIFO')" id="algo-btn-FIFO" class="algo-btn p-3.5 rounded-xl border text-left transition-all flex items-center justify-between gap-3">
+                            <div>
+                                <span class="text-xs font-bold block">FIFO</span>
+                                <span class="text-[11px] opacity-80 block mt-0.5">First-In, First-Out · Primero en entrar, primero en salir</span>
+                            </div>
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-black/20 shrink-0">1</span>
+                        </button>
+                        <button onclick="selectAlgorithm('SJF')" id="algo-btn-SJF" class="algo-btn p-3.5 rounded-xl border text-left transition-all flex items-center justify-between gap-3">
+                            <div>
+                                <span class="text-xs font-bold block">SJF / SRTF</span>
+                                <span class="text-[11px] opacity-80 block mt-0.5">Shortest Job First · El trabajo más corto primero</span>
+                            </div>
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-black/20 shrink-0">2</span>
+                        </button>
+                        <button onclick="selectAlgorithm('RP')" id="algo-btn-RP" class="algo-btn p-3.5 rounded-xl border text-left transition-all flex items-center justify-between gap-3">
+                            <div>
+                                <span class="text-xs font-bold block">RP (Round Robin)</span>
+                                <span class="text-[11px] opacity-80 block mt-0.5">Turnos rotativos usando Quantum Q</span>
+                            </div>
+                            <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded bg-black/20 shrink-0">3</span>
+                        </button>
+                    </div>
+
+                    <!-- Interruptor Visible de Expropiación (Preemptive vs No Expropiativo) -->
+                    <div class="p-3.5 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] space-y-2">
+                        <div class="flex items-center justify-between gap-3">
+                            <div>
+                                <span class="text-[10px] font-mono uppercase tracking-wider text-[#A0A0A0] block">Interruptor de Modo</span>
+                                <span id="preemptive-mode-label" class="text-xs font-semibold text-[#F5F5F5]">No Expropiativo</span>
+                            </div>
+                            <label class="cyber-switch" title="Alternar entre No Expropiativo y Expropiativo (Preemptive)">
+                                <input type="checkbox" id="switch-preemptive" onchange="togglePreemptive(this.checked)">
+                                <span class="cyber-switch-track">
+                                    <span class="cyber-switch-thumb"></span>
+                                </span>
+                            </label>
+                        </div>
+                        <p class="text-[11px] text-[#A0A0A0] leading-snug">
+                            Actívalo para ejecutar <strong class="text-[#F5F5F5]">SJF Expropiativo (SRTF)</strong>. En RP la expulsión depende siempre del Quantum.
+                        </p>
+                        <!-- Aviso visual cuando FIFO está activo con el interruptor encendido -->
+                        <div id="fifo-preemptive-notice" class="hidden p-2.5 rounded-lg bg-[#FFD600]/12 border border-[#FFD600]/50 text-[11px] text-[#FFD600] flex items-start gap-2">
+                            <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                            <span><strong>Aviso FIFO:</strong> Por definición académica, FIFO siempre es <strong>No Expropiativo</strong> (no interrumpe procesos en CPU aunque el interruptor esté activo).</span>
+                        </div>
+                    </div>
+
+                    <!-- Explicación del Algoritmo -->
+                    <div class="p-3.5 rounded-xl bg-[#1C1C1C] border border-[#2A2A2A] flex gap-2.5">
+                        <i data-lucide="info" class="w-4 h-4 text-[#FFD600] shrink-0 mt-0.5"></i>
+                        <p id="algo-human-desc" class="text-xs text-[#A0A0A0] leading-relaxed"></p>
+                    </div>
+
+                    <!-- Parámetros del Algoritmo (Quantum Q, variante activa) -->
+                    <div id="algo-options-container" class="space-y-2.5"></div>
+                </section>
+            </div>
+
+            <!-- COLUMNA DERECHA (SIMULACIÓN, GANTT, TERMINAL, MÉTRICAS) -->
+            <div class="lg:col-span-7 xl:col-span-8 space-y-8 min-w-0">
+
+                <!-- PASO 3: CONTROLES + CICLO DE VIDA ANIMADO -->
+                <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 sm:p-6 space-y-5">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-lg bg-[#FFD600] text-[#0A0A0A] text-xs font-extrabold flex items-center justify-center">3</span>
+                            <h2 class="text-sm font-bold text-[#F5F5F5]">Simulación en Vivo</h2>
+                        </div>
+
+                        <div class="flex items-center gap-3">
+                            <!-- Reloj -->
+                            <div class="flex items-baseline gap-1 px-3 py-1 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A]">
+                                <span class="text-[10px] font-mono uppercase text-[#A0A0A0] mr-1">t =</span>
+                                <span id="live-clock" class="text-lg font-mono font-bold text-[#FFD600]">0</span>
+                                <span id="live-total-time" class="text-xs font-mono text-[#A0A0A0]">/ 0</span>
+                            </div>
+
+                            <!-- Velocidad -->
+                            <div class="flex items-center gap-1 bg-[#0A0A0A] p-1 rounded-xl border border-[#2A2A2A] text-[11px] font-mono">
+                                <button onclick="setSpeed(0.5)" id="spd-0.5" class="spd-btn px-2 py-1 rounded-lg transition-colors">0.5x</button>
+                                <button onclick="setSpeed(1)" id="spd-1" class="spd-btn px-2 py-1 rounded-lg transition-colors">1x</button>
+                                <button onclick="setSpeed(2)" id="spd-2" class="spd-btn px-2 py-1 rounded-lg transition-colors">2x</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Botones de Reproducción (apilables y táctiles) -->
+                    <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
+                        <button onclick="runAllSimulation()" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#FFD600] hover:bg-[#FFE64D] text-[#0A0A0A] text-xs font-bold rounded-xl shadow-[0_0_16px_rgba(255,214,0,0.22)]">
+                            <i data-lucide="fast-forward" class="w-4 h-4"></i>
+                            Ejecutar Todo
+                        </button>
+                        <button onclick="togglePlayPause()" id="btn-play-pause" class="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-[#1C1C1C] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600]/60 text-xs font-bold rounded-xl">
+                            <i data-lucide="play" class="w-4 h-4"></i>
+                            <span>Reproducir</span>
+                        </button>
+                        <button onclick="stepSimulation()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-[#0A0A0A] hover:bg-[#1C1C1C] text-[#F5F5F5] border border-[#2A2A2A] text-xs font-semibold rounded-xl">
+                            <i data-lucide="step-forward" class="w-4 h-4"></i>
+                            Paso +1
+                        </button>
+                        <button onclick="resetSimulation()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2.5 bg-[#0A0A0A] hover:bg-[#1C1C1C] text-[#A0A0A0] hover:text-[#F5F5F5] border border-[#2A2A2A] text-xs font-semibold rounded-xl">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>
+                            Reiniciar
+                        </button>
+                    </div>
+
+                    <!-- Resumen Instantáneo -->
+                    <div class="p-3 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] flex items-center gap-2.5">
+                        <span class="w-2 h-2 rounded-full bg-[#FFD600] shrink-0 animate-pulse"></span>
+                        <p id="live-narrator" class="text-xs font-mono text-[#F5F5F5] leading-snug truncate sm:whitespace-normal">Listo para simular.</p>
+                    </div>
+
+                    <!-- Ciclo de Vida Animado de Procesos (4 Estados) -->
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                        <div class="bg-[#0A0A0A] border border-[#2A2A2A] rounded-xl p-4 flex flex-col justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-[#A0A0A0] flex items-center gap-1.5">
+                                <i data-lucide="clock" class="w-3.5 h-3.5 text-[#A0A0A0]"></i>
+                                1. No llegado
+                            </span>
+                            <div id="live-not-arrived" class="mt-2.5 flex flex-wrap gap-2 min-h-[34px] items-center">
+                                <span class="text-[11px] text-[#6B7280] font-mono">Ninguno</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-[#0A0A0A] border border-[#2A2A2A] rounded-xl p-4 flex flex-col justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-[#FFD600] flex items-center gap-1.5">
+                                <i data-lucide="layers" class="w-3.5 h-3.5 text-[#FFD600]"></i>
+                                2. Cola de Listos
+                            </span>
+                            <div id="live-ready" class="mt-2.5 flex flex-wrap gap-2 min-h-[34px] items-center">
+                                <span class="text-[11px] text-[#6B7280] font-mono">Vacía</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-[#0A0A0A] border border-[#FFD600]/40 rounded-xl p-4 flex flex-col justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-[#FFD600] flex items-center gap-1.5">
+                                <i data-lucide="cpu" class="w-3.5 h-3.5 text-[#FFD600]"></i>
+                                3. Ejecutando en CPU
+                            </span>
+                            <div id="live-cpu" class="mt-2.5 space-y-2 min-h-[34px] flex flex-col justify-center">
+                                <span class="text-xs font-mono text-[#A0A0A0]">IDLE</span>
+                            </div>
+                        </div>
+
+                        <div class="bg-[#0A0A0A] border border-[#2A2A2A] rounded-xl p-4 flex flex-col justify-between">
+                            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                                <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-400"></i>
+                                4. Terminado
+                            </span>
+                            <div id="live-completed" class="mt-2.5 flex flex-wrap gap-2 min-h-[34px] items-center">
+                                <span class="text-[11px] text-[#6B7280] font-mono">Ninguno</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- DIAGRAMA DE GANTT INTERACTIVO -->
+                <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 sm:p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-[#F5F5F5] flex items-center gap-2">
+                                <i data-lucide="gantt-chart" class="w-4 h-4 text-[#FFD600]"></i>
+                                Diagrama de Gantt
+                            </h3>
+                            <p class="text-xs text-[#A0A0A0] mt-0.5">Cabezal amarillo indica el instante actual t. Toca un bloque para ver detalles.</p>
+                        </div>
+                        <span class="inline-flex items-center gap-1.5 text-[11px] text-[#A0A0A0]">
+                            <span class="w-3 h-3 rounded-xs idle-pattern border border-[#2A2A2A] inline-block"></span>
+                            IDLE (CPU libre)
+                        </span>
+                    </div>
+                    <div id="gantt-container" class="overflow-x-auto pb-3 pt-10"></div>
+                    <p id="gantt-detail" class="text-xs text-[#A0A0A0] mt-3">Cada columna representa 1 unidad de tiempo.</p>
+                </section>
+
+                <!-- TERMINAL DIDÁCTICA CON NARRADOR Y PROCEDIMIENTO MATEMÁTICO -->
+                <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] overflow-hidden">
+                    <!-- Barra estilo Consola OS -->
+                    <div class="px-5 py-3.5 bg-[#1C1C1C] border-b border-[#2A2A2A] flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-2.5">
+                            <div class="flex items-center gap-1.5">
+                                <span class="w-2.5 h-2.5 rounded-full bg-rose-500/80"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-[#FFD600]"></span>
+                                <span class="w-2.5 h-2.5 rounded-full bg-emerald-500/80"></span>
+                            </div>
+                            <span class="text-xs font-mono font-bold text-[#F5F5F5]">Terminal Narradora · <span class="text-[#FFD600]">os-scheduler</span></span>
+                            <span id="terminal-clock-badge" class="px-2 py-0.5 rounded bg-[#0A0A0A] border border-[#2A2A2A] text-[10px] font-mono font-bold text-[#FFD600]">t = 0 / 0</span>
+                        </div>
+
+                        <!-- Controles de la Terminal -->
+                        <div class="flex flex-wrap items-center gap-1.5">
+                            <button onclick="togglePlayPause()" id="btn-term-play" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#FFD600] text-[#0A0A0A] text-[11px] font-bold">
+                                <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                                <span>Reanudar</span>
+                            </button>
+                            <div class="flex items-center bg-[#0A0A0A] rounded-lg border border-[#2A2A2A] p-0.5 text-[10px] font-mono">
+                                <button onclick="setSpeed(0.5)" id="term-spd-0.5" class="spd-btn px-1.5 py-0.5 rounded">0.5x</button>
+                                <button onclick="setSpeed(1)" id="term-spd-1" class="spd-btn px-1.5 py-0.5 rounded">1x</button>
+                                <button onclick="setSpeed(2)" id="term-spd-2" class="spd-btn px-1.5 py-0.5 rounded">2x</button>
+                            </div>
+                            <button onclick="clearTerminal()" title="Limpiar consola" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0A0A0A] hover:bg-[#2A2A2A] border border-[#2A2A2A] text-[#A0A0A0] hover:text-[#F5F5F5] text-[11px] font-semibold">
+                                <i data-lucide="eraser" class="w-3 h-3"></i>
+                                <span>Limpiar</span>
+                            </button>
+                            <button onclick="copyTerminalLog()" title="Copiar log completo" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#0A0A0A] hover:bg-[#2A2A2A] border border-[#2A2A2A] text-[#A0A0A0] hover:text-[#FFD600] text-[11px] font-semibold">
+                                <i data-lucide="copy" class="w-3 h-3"></i>
+                                <span>Copiar log</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Cuerpo de la Terminal -->
+                    <div id="terminal-log-body" class="bg-[#0A0A0A] p-5 max-h-[380px] overflow-y-auto font-mono text-[13px] space-y-1"></div>
+                </section>
+
+                <!-- 4 TARJETAS KPI -->
+                <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                    <div class="bg-[#141414] p-5 rounded-2xl border border-[#2A2A2A]">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-[#A0A0A0] uppercase">Espera Prom. (WT)</span>
+                            <span class="tip-wrap cursor-help text-[#A0A0A0] hover:text-[#FFD600]">
+                                <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                                <span class="tip-box bg-[#0A0A0A] text-[#F5F5F5] border border-[#FFD600]/50 p-2.5 rounded-xl text-[11px] shadow-xl">
+                                    <strong class="text-[#FFD600] block mb-0.5">Tiempo de Espera (WT)</strong>
+                                    Tiempo que pasa el proceso en cola sin usar la CPU.<br>
+                                    <code class="text-[#FFE64D] font-mono">WT = TAT - BT</code>
+                                </span>
+                            </span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="kpi-wt" class="text-2xl font-mono font-bold text-[#FFD600]">0.00</span>
+                            <span class="text-xs text-[#A0A0A0]">u</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#141414] p-5 rounded-2xl border border-[#2A2A2A]">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-[#A0A0A0] uppercase">Retorno Prom. (TAT)</span>
+                            <span class="tip-wrap cursor-help text-[#A0A0A0] hover:text-[#FFD600]">
+                                <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                                <span class="tip-box bg-[#0A0A0A] text-[#F5F5F5] border border-[#FFD600]/50 p-2.5 rounded-xl text-[11px] shadow-xl">
+                                    <strong class="text-[#FFD600] block mb-0.5">Tiempo de Retorno (TAT)</strong>
+                                    Tiempo total desde la llegada hasta la finalización.<br>
+                                    <code class="text-[#FFE64D] font-mono">TAT = CT - AT</code>
+                                </span>
+                            </span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="kpi-tat" class="text-2xl font-mono font-bold text-[#F5F5F5]">0.00</span>
+                            <span class="text-xs text-[#A0A0A0]">u</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#141414] p-5 rounded-2xl border border-[#2A2A2A]">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-[#A0A0A0] uppercase">Uso de CPU</span>
+                            <span class="tip-wrap cursor-help text-[#A0A0A0] hover:text-[#FFD600]">
+                                <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                                <span class="tip-box bg-[#0A0A0A] text-[#F5F5F5] border border-[#FFD600]/50 p-2.5 rounded-xl text-[11px] shadow-xl">
+                                    <strong class="text-emerald-400 block mb-0.5">Utilización de CPU</strong>
+                                    Porcentaje del tiempo en que la CPU estuvo ejecutando procesos.<br>
+                                    <code class="text-[#FFE64D] font-mono">(ΣRáfagas / Total) × 100</code>
+                                </span>
+                            </span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="kpi-cpu" class="text-2xl font-mono font-bold text-emerald-400">0.0%</span>
+                        </div>
+                    </div>
+
+                    <div class="bg-[#141414] p-5 rounded-2xl border border-[#2A2A2A]">
+                        <div class="flex items-center justify-between">
+                            <span class="text-[11px] font-semibold text-[#A0A0A0] uppercase">Throughput</span>
+                            <span class="tip-wrap cursor-help text-[#A0A0A0] hover:text-[#FFD600]">
+                                <i data-lucide="help-circle" class="w-3.5 h-3.5"></i>
+                                <span class="tip-box bg-[#0A0A0A] text-[#F5F5F5] border border-[#FFD600]/50 p-2.5 rounded-xl text-[11px] shadow-xl">
+                                    <strong class="text-sky-400 block mb-0.5">Rendimiento</strong>
+                                    Procesos completados por unidad de tiempo.<br>
+                                    <code class="text-[#FFE64D] font-mono">N / Tiempo Total</code>
+                                </span>
+                            </span>
+                        </div>
+                        <div class="mt-2 flex items-baseline gap-1.5">
+                            <span id="kpi-throughput" class="text-2xl font-mono font-bold text-sky-400">0.00</span>
+                            <span class="text-xs text-[#A0A0A0]">p/u</span>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TABLA DIDÁCTICA DE RESULTADOS + EXPORTAR -->
+                <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] overflow-hidden">
+                    <div class="p-5 sm:p-6 border-b border-[#2A2A2A] flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="text-sm font-bold text-[#F5F5F5] flex items-center gap-2">
+                                <i data-lucide="table" class="w-4 h-4 text-[#FFD600]"></i>
+                                Tabla de Resultados Didáctica
+                            </h3>
+                            <p class="text-[11px] text-[#A0A0A0]">Cada celda de TAT y WT muestra la fórmula y la operación con los valores del proceso.</p>
+                        </div>
+                        <button onclick="openExport()" class="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold text-[#0A0A0A] bg-[#FFD600] hover:bg-[#FFE64D] rounded-xl transition-colors">
+                            <i data-lucide="download" class="w-3.5 h-3.5"></i>
+                            Exportar
+                        </button>
+                    </div>
+                    <div class="overflow-x-auto">
+                        <table id="results-table" class="w-full text-left border-collapse min-w-[900px] table-fixed">
+                            <colgroup>
+                                <col style="width:14%"><col style="width:10%"><col style="width:10%"><col style="width:9%">
+                                <col style="width:11%"><col style="width:17%"><col style="width:17%"><col style="width:12%">
+                            </colgroup>
+                            <thead>
+                                <tr class="bg-[#0A0A0A] border-b border-[#2A2A2A] text-[10px] font-bold text-[#A0A0A0] uppercase">
+                                    <th class="py-3 px-4">Proceso</th>
+                                    <th class="py-3 px-3 text-center">Llegada (AT)</th>
+                                    <th class="py-3 px-3 text-center">Ráfaga (BT)</th>
+                                    <th class="py-3 px-3 text-center">Inicio</th>
+                                    <th class="py-3 px-3 text-center">Finalización (CT)</th>
+                                    <th class="py-3 px-3 text-center text-[#FFD600]">Retorno (TAT)</th>
+                                    <th class="py-3 px-3 text-center text-[#F5F5F5]">Espera (WT)</th>
+                                    <th class="py-3 px-3 text-center">Respuesta</th>
+                                </tr>
+                            </thead>
+                            <tbody id="results-table-body" class="divide-y divide-[#2A2A2A]/70 text-xs font-mono"></tbody>
+                            <tfoot id="results-table-foot" class="text-xs font-mono border-t-2 border-[#2A2A2A]"></tfoot>
+                        </table>
+                    </div>
+                </section>
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- VISTA 2: CARRERA SIMULTÁNEA (3 ALGORITMOS) -->
+        <!-- ========================================== -->
+        <div id="view-race" class="hidden space-y-7">
+            <!-- Panel Superior de Control Global de Carrera -->
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 sm:p-6 space-y-5">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                        <div class="inline-flex items-center gap-1.5 text-[10px] font-mono font-bold uppercase tracking-wider text-[#FFD600]">
+                            <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+                            Vista Simultánea · Modo Carrera en Vivo
+                        </div>
+                        <h2 class="text-base sm:text-lg font-bold text-[#F5F5F5]">FIFO vs. SJF vs. SRTF vs. RP (Round Robin) en Paralelo</h2>
+                    </div>
+
+                    <div class="flex items-center gap-3">
+                        <div class="flex items-baseline gap-1 px-3 py-1.5 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A]">
+                            <span class="text-[10px] font-mono uppercase text-[#A0A0A0] mr-1">Reloj Global t =</span>
+                            <span id="race-clock" class="text-lg font-mono font-bold text-[#FFD600]">0</span>
+                            <span id="race-total-time" class="text-xs font-mono text-[#A0A0A0]">/ 0</span>
+                        </div>
+                        <div class="flex items-center gap-1 bg-[#0A0A0A] p-1 rounded-xl border border-[#2A2A2A] text-[11px] font-mono">
+                            <button onclick="setSpeed(0.5)" id="race-spd-0.5" class="spd-btn px-2 py-1 rounded-lg">0.5x</button>
+                            <button onclick="setSpeed(1)" id="race-spd-1" class="spd-btn px-2 py-1 rounded-lg">1x</button>
+                            <button onclick="setSpeed(2)" id="race-spd-2" class="spd-btn px-2 py-1 rounded-lg">2x</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Escenarios 1-clic + Expropiación + Quantum Q -->
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 pt-2 border-t border-[#2A2A2A]">
+                    <div class="lg:col-span-6 flex flex-wrap items-center gap-2">
+                        <span class="text-[11px] font-bold text-[#FFD600] mr-1">Ejemplos:</span>
+                        <button onclick="loadPreset('basic')" class="px-2.5 py-1.5 rounded-lg bg-[#0A0A0A] hover:bg-[#1C1C1C] border border-[#2A2A2A] hover:border-[#FFD600]/60 text-xs font-semibold text-[#F5F5F5]">1. Básico (t=0)</button>
+                        <button onclick="loadPreset('convoy')" class="px-2.5 py-1.5 rounded-lg bg-[#0A0A0A] hover:bg-[#1C1C1C] border border-[#2A2A2A] hover:border-[#FFD600]/60 text-xs font-semibold text-[#F5F5F5]">2. Efecto Convoy</button>
+                        <button onclick="loadPreset('ties')" class="px-2.5 py-1.5 rounded-lg bg-[#0A0A0A] hover:bg-[#1C1C1C] border border-[#2A2A2A] hover:border-[#FFD600]/60 text-xs font-semibold text-[#F5F5F5]">3. Empates</button>
+                        <button onclick="generateRandomProcesses()" class="px-2.5 py-1.5 rounded-lg bg-[#0A0A0A] hover:bg-[#1C1C1C] border border-[#2A2A2A] text-xs font-semibold text-emerald-400">+ Aleatorio</button>
+                    </div>
+
+                    <div class="lg:col-span-6 flex flex-wrap items-center justify-start lg:justify-end gap-3">
+                        <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A]">
+                            <span id="race-preemptive-label" class="text-xs font-semibold text-[#F5F5F5]">No Expropiativo (SJF)</span>
+                            <label class="cyber-switch" title="Alternar expropiación en SJF/SRTF">
+                                <input type="checkbox" id="race-switch-preemptive" onchange="togglePreemptive(this.checked)">
+                                <span class="cyber-switch-track"><span class="cyber-switch-thumb"></span></span>
+                            </label>
+                        </div>
+                        <div class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A]">
+                                <span class="text-xs font-semibold text-[#A0A0A0]">Quantum (Q):</span>
+                            <input id="race-input-quantum" type="number" min="1" max="20" value="2" onchange="setQuantum(this.value)" class="w-12 text-center font-mono text-xs font-bold bg-[#141414] text-[#FFD600] border border-[#FFD600]/50 rounded-md py-0.5 focus:outline-none">
+                        </div>
+                    </div>
+                </div>
+
+                <div id="race-fifo-warning" class="hidden p-2.5 rounded-xl bg-[#FFD600]/10 border border-[#FFD600]/40 text-[11px] text-[#FFD600] flex items-center gap-2">
+                    <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0"></i>
+                    <span>Con Expropiación activa, <strong>SJF</strong> opera en modo <strong>SRTF</strong>; <strong>FIFO</strong> permanece No Expropiativo por definición.</span>
+                </div>
+
+                <!-- Procesos activos + Botones de reproducción de carrera -->
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pt-2 border-t border-[#2A2A2A]">
+                    <div class="flex flex-wrap items-center gap-1.5">
+                        <div id="race-process-chips" class="flex flex-wrap items-center gap-1.5"></div>
+                        <button onclick="switchMainTab('simulator')" class="px-2.5 py-1 rounded-lg bg-[#1C1C1C] hover:bg-[#2A2A2A] border border-[#2A2A2A] text-[11px] font-semibold text-[#FFD600]">Editar procesos</button>
+                    </div>
+                    <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 shrink-0">
+                        <button onclick="runAllRace()" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#FFD600] hover:bg-[#FFE64D] text-[#0A0A0A] text-xs font-bold rounded-xl">
+                            <i data-lucide="fast-forward" class="w-4 h-4"></i>Ejecutar Todo
+                        </button>
+                        <button onclick="toggleRacePlayPause()" id="btn-race-play" class="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#1C1C1C] hover:bg-[#2A2A2A] text-[#FFD600] border border-[#FFD600]/60 text-xs font-bold rounded-xl">
+                            <i data-lucide="play" class="w-4 h-4"></i><span>Iniciar Carrera</span>
+                        </button>
+                        <button onclick="stepRace()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#0A0A0A] hover:bg-[#1C1C1C] text-[#F5F5F5] border border-[#2A2A2A] text-xs font-semibold rounded-xl">
+                            <i data-lucide="step-forward" class="w-4 h-4"></i>Paso +1
+                        </button>
+                        <button onclick="resetRace()" class="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-[#0A0A0A] hover:bg-[#1C1C1C] text-[#A0A0A0] border border-[#2A2A2A] text-xs font-semibold rounded-xl">
+                            <i data-lucide="rotate-ccw" class="w-4 h-4"></i>Reiniciar
+                        </button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Marcador Comparativo en Tiempo Real (3 tarjetas lado a lado) -->
+            <section id="race-scoreboard" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-5"></section>
+
+            <!-- Cuatro variantes de planificación en diagramas Gantt paralelos -->
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-[#F5F5F5] flex items-center gap-2">
+                            <i data-lucide="gantt-chart" class="w-4 h-4 text-[#FFD600]"></i>
+                            Gantt Paralelo Sincronizado (Misma Escala)
+                        </h3>
+                        <p class="text-xs text-[#A0A0A0]">Observa cuál algoritmo vacía la cola antes y quién minimiza los huecos de espera.</p>
+                    </div>
+                </div>
+                <div id="race-gantts-container" class="overflow-x-auto pb-2"></div>
+            </section>
+
+            <!-- Narradores didácticos sincronizados por algoritmo -->
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 sm:p-6 space-y-4">
+                <div>
+                    <h3 class="text-sm font-bold text-[#F5F5F5] flex items-center gap-2">
+                        <i data-lucide="captions" class="w-4 h-4 text-[#FFD600]"></i>
+                        Narradores en Vivo · Procedimiento Matemático
+                    </h3>
+                    <p class="text-xs text-[#A0A0A0] mt-1">Cada narrador explica sus decisiones y desarrolla CT, TAT y WT con sus fórmulas al finalizar cada proceso.</p>
+                </div>
+                <div id="race-narrators-grid" class="grid grid-cols-1 xl:grid-cols-2 gap-4"></div>
+            </section>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- VISTA 3: COMPARATIVA                       -->
+        <!-- ========================================== -->
+        <div id="view-compare" class="hidden space-y-6">
+            <section class="bg-gradient-to-r from-[#141414] via-[#1C1C1C] to-[#141414] border border-[#FFD600]/40 text-[#F5F5F5] rounded-2xl p-6">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                    <div class="flex items-start gap-4">
+                        <div class="w-12 h-12 rounded-2xl bg-[#FFD600]/15 border border-[#FFD600]/40 flex items-center justify-center shrink-0">
+                            <i data-lucide="trophy" class="w-6 h-6 text-[#FFD600]"></i>
+                        </div>
+                        <div>
+                            <span class="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold uppercase tracking-wider text-[#FFD600]">Algoritmo Ganador</span>
+                            <h2 id="winner-name" class="text-2xl font-bold text-[#F5F5F5] mt-0.5">-</h2>
+                            <p id="winner-summary" class="text-xs sm:text-sm text-[#A0A0A0] mt-1.5 leading-relaxed max-w-3xl"></p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Gráfico Chart.js -->
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5">
+                <div class="mb-4">
+                    <h3 class="text-sm font-bold text-[#F5F5F5] flex items-center gap-2">
+                        <i data-lucide="bar-chart-2" class="w-4 h-4 text-[#FFD600]"></i>
+                        Comparación Visual: Espera Promedio (WT) vs. Retorno Promedio (TAT)
+                    </h3>
+                    <p class="text-xs text-[#A0A0A0]">Barras más cortas significan menor tiempo de espera y respuesta más rápida.</p>
+                </div>
+                <div class="relative h-72 w-full">
+                    <canvas id="compare-chart"></canvas>
+                </div>
+            </section>
+
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-[#F5F5F5]">Gantt de cada variante (misma escala)</h3>
+                    <label class="text-xs text-[#A0A0A0] flex items-center gap-2">Ganador según:
+                        <select id="rank-by" onchange="renderComparison()" class="text-xs bg-[#0A0A0A] text-[#F5F5F5] border border-[#2A2A2A] rounded-lg px-2 py-1 focus:outline-none focus:border-[#FFD600]">
+                            <option value="avgWT">Espera prom. (WT)</option>
+                            <option value="avgTAT">Retorno prom. (TAT)</option>
+                            <option value="avgRT">Respuesta prom.</option>
+                        </select>
+                    </label>
+                </div>
+                <div id="compare-gantts" class="space-y-2.5 overflow-x-auto pb-1"></div>
+            </section>
+
+            <!-- Tabla Comparativa -->
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] overflow-hidden">
+                <div class="p-5 border-b border-[#2A2A2A]">
+                    <h3 class="text-sm font-bold text-[#F5F5F5]">Tabla Comparativa Completa</h3>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-left border-collapse min-w-[640px]">
+                        <thead>
+                            <tr class="bg-[#0A0A0A] border-b border-[#2A2A2A] text-[10px] font-bold text-[#A0A0A0] uppercase">
+                                <th class="py-3 px-5">Algoritmo</th>
+                                <th class="py-3 px-4 text-center">Espera Prom. (WT)</th>
+                                <th class="py-3 px-4 text-center">Retorno Prom. (TAT)</th>
+                                <th class="py-3 px-4 text-center">Respuesta Prom.</th>
+                                <th class="py-3 px-4 text-center">Uso de CPU</th>
+                                <th class="py-3 px-4 text-center">Throughput</th>
+                                <th class="py-3 px-4 text-center">Cambios ctx.</th>
+                            </tr>
+                        </thead>
+                        <tbody id="compare-table-body" class="divide-y divide-[#2A2A2A]/70 text-xs"></tbody>
+                    </table>
+                </div>
+            </section>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- VISTA 4: GUÍA RÁPIDA Y DEFENSA             -->
+        <!-- ========================================== -->
+        <div id="view-guide" class="hidden space-y-6">
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-6 space-y-2">
+                <h2 class="text-lg font-bold text-[#FFD600]">Guía Rápida de Planificación de CPU</h2>
+                <p class="text-sm text-[#A0A0A0] leading-relaxed">
+                    Cuando varios procesos compiten por la CPU, el Sistema Operativo utiliza un <strong class="text-[#F5F5F5]">algoritmo de planificación</strong> para decidir quién ejecuta primero. Aquí tienes los 3 algoritmos del temario explicados con claridad:
+                </p>
+            </section>
+
+            <!-- Explicación desde cero para quien recién empieza -->
+            <section class="bg-gradient-to-br from-[#141414] to-[#101010] rounded-2xl border border-[#FFD600]/30 p-5 sm:p-6 space-y-4">
+                <div>
+                    <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-[#FFD600]">Empecemos desde cero</span>
+                    <h3 class="text-base font-bold text-[#F5F5F5] mt-1">¿Qué hace la planificación de CPU?</h3>
+                </div>
+                <p class="text-sm text-[#A0A0A0] leading-relaxed">Imagina una sola caja en una tienda y varias personas haciendo fila. La <strong class="text-[#F5F5F5]">CPU</strong> es la caja; cada <strong class="text-[#F5F5F5]">proceso</strong> es una persona con una tarea. Como la caja solo puede atender a una persona a la vez, el sistema operativo decide quién pasa, cuánto tiempo trabaja y quién espera.</p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                    <div class="rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] p-3.5"><strong class="text-[#FFD600] block mb-1">AT · ¿Cuándo llegó?</strong><span class="text-[#A0A0A0]">El momento en que el proceso entra a la fila.</span></div>
+                    <div class="rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] p-3.5"><strong class="text-[#FFD600] block mb-1">BT · ¿Cuánto trabajo trae?</strong><span class="text-[#A0A0A0]">El tiempo total que necesita usar la CPU.</span></div>
+                    <div class="rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] p-3.5"><strong class="text-[#FFD600] block mb-1">Gantt · ¿Quién usó la CPU?</strong><span class="text-[#A0A0A0]">Una línea de tiempo con bloques para cada proceso.</span></div>
+                </div>
+                <p class="text-xs text-[#A0A0A0] leading-relaxed"><strong class="text-[#F5F5F5]">Importante:</strong> si todavía no ha llegado ningún proceso, la CPU queda libre (<code class="font-mono text-[#FFE64D]">IDLE</code>). Cuando varios esperan, cada algoritmo aplica su propia regla para elegir al siguiente.</p>
+            </section>
+
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-6 space-y-3">
+                <h3 class="text-sm font-bold text-[#F5F5F5]">Conceptos y abreviaciones importantes</h3>
+                <div class="overflow-x-auto">
+                    <table class="w-full min-w-[560px] text-left text-xs">
+                        <thead class="text-[#FFD600] border-b border-[#2A2A2A]"><tr><th class="py-2 pr-4">Concepto</th><th class="py-2 pr-4">Abreviación</th><th class="py-2">Significado</th></tr></thead>
+                        <tbody class="divide-y divide-[#2A2A2A] text-[#A0A0A0]">
+                            <tr><td class="py-2 pr-4 text-[#F5F5F5]">Proceso</td><td class="py-2 pr-4 font-mono text-[#FFE64D]">P1, P2, P3...</td><td class="py-2">Programa que necesita utilizar la CPU.</td></tr>
+                            <tr><td class="py-2 pr-4 text-[#F5F5F5]">Tiempo de llegada</td><td class="py-2 pr-4 font-mono text-[#FFE64D]">AT</td><td class="py-2">Momento en que llega y queda listo para ejecutarse.</td></tr>
+                            <tr><td class="py-2 pr-4 text-[#F5F5F5]">Ráfaga de CPU</td><td class="py-2 pr-4 font-mono text-[#FFE64D]">BT</td><td class="py-2">Tiempo total de CPU que necesita el proceso.</td></tr>
+                            <tr><td class="py-2 pr-4 text-[#F5F5F5]">Tiempo de finalización</td><td class="py-2 pr-4 font-mono text-[#FFE64D]">CT</td><td class="py-2">Momento en que el proceso termina por completo.</td></tr>
+                            <tr><td class="py-2 pr-4 text-[#F5F5F5]">Tiempo de retorno</td><td class="py-2 pr-4 font-mono text-[#FFE64D]">TAT</td><td class="py-2">Tiempo total desde que llega hasta que termina.</td></tr>
+                            <tr><td class="py-2 pr-4 text-[#F5F5F5]">Tiempo de espera</td><td class="py-2 pr-4 font-mono text-[#FFE64D]">WT</td><td class="py-2">Tiempo total que pasa esperando en la cola de listos.</td></tr>
+                            <tr><td class="py-2 pr-4 text-[#F5F5F5]">Quantum</td><td class="py-2 pr-4 font-mono text-[#FFE64D]">Q</td><td class="py-2">Tiempo máximo de un turno en Round Robin.</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
+                <div class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-[#F5F5F5]">1. FIFO (First-In, First-Out)</h3>
+                        <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#0A0A0A] border border-[#2A2A2A] text-[#FFD600]">No Expropiativo</span>
+                    </div>
+                    <p class="text-xs text-[#A0A0A0] leading-relaxed">
+                        Primero en entrar, primero en salir. Funciona como la fila de un banco: atiende en orden estricto de llegada hasta completar la ráfaga.
+                    </p>
+                    <p class="text-xs text-[#F5F5F5] bg-[#0A0A0A] border border-[#2A2A2A] p-2.5 rounded-xl">
+                        <strong class="text-[#FFD600]">Detalle clave:</strong> Nunca expropia. Su debilidad es el <em>Efecto Convoy</em> cuando un proceso largo llega primero.
+                    </p>
+                </div>
+
+                <div class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-[#F5F5F5]">2. SJF / SRTF</h3>
+                        <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-[#FFD600]/15 border border-[#FFD600]/40 text-[#FFD600]">Opcional Expropiativo</span>
+                    </div>
+                    <p class="text-xs text-[#A0A0A0] leading-relaxed">
+                        <strong class="text-[#F5F5F5]">Shortest Job First:</strong> Ejecuta el proceso más corto disponible. En modo <strong class="text-[#FFD600]">Expropiativo (SRTF)</strong>, interrumpe al proceso actual si llega uno con menor tiempo restante.
+                    </p>
+                    <p class="text-xs text-[#F5F5F5] bg-[#0A0A0A] border border-[#2A2A2A] p-2.5 rounded-xl">
+                        <strong class="text-emerald-400">Detalle clave:</strong> Logra el menor tiempo de espera promedio posible, aunque procesos largos pueden sufrir espera prolongada.
+                    </p>
+                </div>
+
+                <div class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 space-y-2.5">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-sm font-bold text-[#F5F5F5]">3. RP (Round Robin)</h3>
+                        <span class="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/40 text-sky-300">Quantum Q</span>
+                    </div>
+                    <p class="text-xs text-[#A0A0A0] leading-relaxed">
+                        Planificación por turnos rotativos con un <strong class="text-[#F5F5F5]">Quantum (Q)</strong> configurable (por defecto <code class="font-mono text-[#FFD600]">Q=2</code>). Al agotar su Quantum, el proceso vuelve al final de la cola de listos.
+                    </p>
+                    <p class="text-xs text-[#F5F5F5] bg-[#0A0A0A] border border-[#2A2A2A] p-2.5 rounded-xl">
+                        <strong class="text-sky-400">Detalle clave:</strong> Justo para sistemas interactivos porque ningún proceso monopoliza la CPU.
+                    </p>
+                </div>
+            </div>
+
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 sm:p-6 space-y-4">
+                <div>
+                    <h3 class="text-sm font-bold text-[#F5F5F5]">Los algoritmos explicados con el mismo ejemplo</h3>
+                    <p class="text-xs text-[#A0A0A0] mt-1">Usaremos estos tres procesos. Abre cada tarjeta para seguir la decisión paso a paso.</p>
+                </div>
+                <div class="overflow-x-auto rounded-xl border border-[#2A2A2A]">
+                    <table class="w-full min-w-[360px] text-xs text-left">
+                        <thead class="bg-[#0A0A0A] text-[#FFD600]"><tr><th class="p-2.5">Proceso</th><th class="p-2.5">AT · llega</th><th class="p-2.5">BT · necesita</th></tr></thead>
+                        <tbody class="divide-y divide-[#2A2A2A] text-[#A0A0A0]">
+                            <tr><td class="p-2.5 font-bold text-[#F5F5F5]">P1</td><td class="p-2.5">0</td><td class="p-2.5">5 unidades</td></tr>
+                            <tr><td class="p-2.5 font-bold text-[#F5F5F5]">P2</td><td class="p-2.5">1</td><td class="p-2.5">3 unidades</td></tr>
+                            <tr><td class="p-2.5 font-bold text-[#F5F5F5]">P3</td><td class="p-2.5">2</td><td class="p-2.5">2 unidades</td></tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <details class="rounded-xl border border-[#2A2A2A] p-4">
+                    <summary class="cursor-pointer text-sm font-bold text-[#F5F5F5]">1. FIFO: atender en el orden en que llegaron</summary>
+                    <div class="mt-3 space-y-3 text-xs text-[#A0A0A0] leading-relaxed">
+                        <p><strong class="text-[#FFD600]">FIFO</strong> significa “primero en entrar, primero en salir”. Mira quién llegó antes y lo deja trabajar hasta que termine. Aunque llegue alguien con una tarea cortita, espera: FIFO no interrumpe a quien ya está usando la CPU.</p>
+                        <ol class="list-decimal pl-5 space-y-1.5">
+                            <li>En <code class="font-mono text-[#FFE64D]">t = 0</code>, solo llegó P1. Necesita 5 unidades, así que usa la CPU de <code class="font-mono text-[#FFE64D]">0</code> a <code class="font-mono text-[#FFE64D]">5</code>.</li>
+                            <li>En <code class="font-mono text-[#FFE64D]">t = 5</code>, P2 y P3 ya esperan. P2 llegó antes, así que trabaja de <code class="font-mono text-[#FFE64D]">5</code> a <code class="font-mono text-[#FFE64D]">8</code>.</li>
+                            <li>Después trabaja P3 de <code class="font-mono text-[#FFE64D]">8</code> a <code class="font-mono text-[#FFE64D]">10</code>.</li>
+                        </ol>
+                        <div class="rounded-lg bg-[#0A0A0A] border border-[#2A2A2A] p-3 font-mono text-[#F5F5F5]">Gantt: [ P1 · 0–5 ] [ P2 · 5–8 ] [ P3 · 8–10 ]</div>
+                        <p><strong class="text-[#F5F5F5]">En pocas palabras:</strong> es muy fácil de seguir, pero una tarea larga al principio puede hacer esperar mucho a las demás. Esa fila larga se conoce como efecto convoy.</p>
+                    </div>
+                </details>
+
+                <details class="rounded-xl border border-[#2A2A2A] p-4">
+                    <summary class="cursor-pointer text-sm font-bold text-[#F5F5F5]">2. SJF: elegir la tarea más corta cuando la CPU queda libre</summary>
+                    <div class="mt-3 space-y-3 text-xs text-[#A0A0A0] leading-relaxed">
+                        <p><strong class="text-[#FFD600]">SJF</strong> significa “el trabajo más corto primero”. Cuando la CPU queda libre, mira solamente los procesos que ya llegaron y elige el que tenga el <code class="font-mono text-[#FFE64D]">BT</code> más pequeño. En la versión de esta página, una vez que empieza, termina sin interrupciones.</p>
+                        <ol class="list-decimal pl-5 space-y-1.5">
+                            <li>En <code class="font-mono text-[#FFE64D]">t = 0</code>, solo está P1. Empieza y termina su trabajo completo en <code class="font-mono text-[#FFE64D]">t = 5</code>.</li>
+                            <li>En <code class="font-mono text-[#FFE64D]">t = 5</code>, esperan P2 (le toma 3) y P3 (le toma 2). Elige P3 porque <code class="font-mono text-[#FFE64D]">2</code> es menor que <code class="font-mono text-[#FFE64D]">3</code>; P3 termina en <code class="font-mono text-[#FFE64D]">t = 7</code>.</li>
+                            <li>Queda P2. Trabaja de <code class="font-mono text-[#FFE64D]">7</code> a <code class="font-mono text-[#FFE64D]">10</code>.</li>
+                        </ol>
+                        <div class="rounded-lg bg-[#0A0A0A] border border-[#2A2A2A] p-3 font-mono text-[#F5F5F5]">Gantt: [ P1 · 0–5 ] [ P3 · 5–7 ] [ P2 · 7–10 ]</div>
+                        <p><strong class="text-[#F5F5F5]">Ojo:</strong> SJF no adivina el futuro ni cambia a mitad de un trabajo. Solo compara lo que está listo en el momento de elegir.</p>
+                    </div>
+                </details>
+
+                <details class="rounded-xl border border-[#2A2A2A] p-4">
+                    <summary class="cursor-pointer text-sm font-bold text-[#F5F5F5]">3. SRTF: elegir el menor tiempo que falta, y sí puede interrumpir</summary>
+                    <div class="mt-3 space-y-3 text-xs text-[#A0A0A0] leading-relaxed">
+                        <p><strong class="text-[#FFD600]">SRTF</strong> es la versión expropiativa de SJF. En vez de comparar el trabajo completo, compara cuánto tiempo <em>le queda</em> a cada proceso. Si llega uno al que le falta menos, puede pausar al que estaba trabajando.</p>
+                        <ol class="list-decimal pl-5 space-y-1.5">
+                            <li>De <code class="font-mono text-[#FFE64D]">0</code> a <code class="font-mono text-[#FFE64D]">1</code>, trabaja P1. Como necesitaba 5, ahora le quedan 4.</li>
+                            <li>En <code class="font-mono text-[#FFE64D]">t = 1</code> llega P2 y necesita 3. Como <code class="font-mono text-[#FFE64D]">3 &lt; 4</code>, P2 es más corto que lo que le falta a P1: P1 se pausa y P2 comienza.</li>
+                            <li>En <code class="font-mono text-[#FFE64D]">t = 2</code> llega P3 con BT 2. A P2 también le quedan 2; hay empate, así que P2 sigue y termina en <code class="font-mono text-[#FFE64D]">t = 4</code>.</li>
+                            <li>Ahora compiten P3 (le faltan 2) y P1 (le faltan 4). Trabaja P3 hasta <code class="font-mono text-[#FFE64D]">t = 6</code>; luego P1 termina en <code class="font-mono text-[#FFE64D]">t = 10</code>.</li>
+                        </ol>
+                        <div class="rounded-lg bg-[#0A0A0A] border border-[#2A2A2A] p-3 font-mono text-[#F5F5F5]">Gantt: [ P1 · 0–1 ] [ P2 · 1–4 ] [ P3 · 4–6 ] [ P1 · 6–10 ]</div>
+                        <p><strong class="text-[#F5F5F5]">La pregunta de SRTF es:</strong> “De los que están listos, ¿a cuál le falta menos para terminar?”.</p>
+                    </div>
+                </details>
+
+                <details class="rounded-xl border border-[#2A2A2A] p-4">
+                    <summary class="cursor-pointer text-sm font-bold text-[#F5F5F5]">4. RP / Round Robin: turnos cortos para todos</summary>
+                    <div class="mt-3 space-y-3 text-xs text-[#A0A0A0] leading-relaxed">
+                        <p><strong class="text-[#FFD600]">Round Robin</strong> reparte la CPU como si cada persona tuviera un turno con reloj. El <strong class="text-[#F5F5F5]">quantum (<code class="font-mono text-[#FFE64D]">Q</code>)</strong> es la duración máxima de ese turno. Aquí usaremos <code class="font-mono text-[#FFE64D]">Q = 2</code>.</p>
+                        <ol class="list-decimal pl-5 space-y-1.5">
+                            <li>P1 usa su turno de <code class="font-mono text-[#FFE64D]">0</code> a <code class="font-mono text-[#FFE64D]">2</code>. Como su trabajo era de 5, le quedan 3. Vuelve al final de la fila.</li>
+                            <li>P2 usa la CPU de <code class="font-mono text-[#FFE64D]">2</code> a <code class="font-mono text-[#FFE64D]">4</code>; le queda 1 y vuelve al final.</li>
+                            <li>P3 trabaja de <code class="font-mono text-[#FFE64D]">4</code> a <code class="font-mono text-[#FFE64D]">6</code>. Su tarea era de 2, así que termina justo al acabar su turno.</li>
+                            <li>P1 toma otro turno de <code class="font-mono text-[#FFE64D]">6</code> a <code class="font-mono text-[#FFE64D]">8</code>; le queda 1 y vuelve a la fila.</li>
+                            <li>P2 necesita solo 1 más: trabaja de <code class="font-mono text-[#FFE64D]">8</code> a <code class="font-mono text-[#FFE64D]">9</code> y termina. P1 usa el último turno de <code class="font-mono text-[#FFE64D]">9</code> a <code class="font-mono text-[#FFE64D]">10</code> y termina.</li>
+                        </ol>
+                        <div class="rounded-lg bg-[#0A0A0A] border border-[#2A2A2A] p-3 font-mono text-[#F5F5F5]">Gantt (Q=2): [ P1 · 0–2 ] [ P2 · 2–4 ] [ P3 · 4–6 ] [ P1 · 6–8 ] [ P2 · 8–9 ] [ P1 · 9–10 ]</div>
+                        <p><strong class="text-[#F5F5F5]">Regla sencilla:</strong> si termina antes de que se acabe <code class="font-mono text-[#FFE64D]">Q</code>, sale de la fila para siempre; si se acaba <code class="font-mono text-[#FFE64D]">Q</code> y aún le falta trabajo, vuelve al final.</p>
+                    </div>
+                </details>
+            </section>
+
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 sm:p-6 space-y-4">
+                <h3 class="text-sm font-bold text-[#F5F5F5]">¿Cómo funciona el quantum (<code class="font-mono text-[#FFE64D]">Q</code>)?</h3>
+                <p class="text-xs text-[#A0A0A0] leading-relaxed">Piensa en un temporizador para cada turno de Round Robin. <code class="font-mono text-[#FFE64D]">Q</code> dice cuánto tiempo máximo puede usar la CPU un proceso antes de devolver el turno. No es el trabajo completo del proceso: su <code class="font-mono text-[#FFE64D]">BT</code> puede ser más grande que <code class="font-mono text-[#FFE64D]">Q</code>.</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs">
+                    <div class="rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] p-3.5"><strong class="text-[#FFD600] block mb-1">Q pequeño</strong><span class="text-[#A0A0A0]">Todos reciben turno pronto, pero la CPU cambia de proceso muchas veces.</span></div>
+                    <div class="rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] p-3.5"><strong class="text-[#FFD600] block mb-1">Q mediano</strong><span class="text-[#A0A0A0]">Los turnos se reparten sin dejar que un proceso espere demasiado.</span></div>
+                    <div class="rounded-xl bg-[#0A0A0A] border border-[#2A2A2A] p-3.5"><strong class="text-[#FFD600] block mb-1">Q muy grande</strong><span class="text-[#A0A0A0]">Muchos procesos pueden terminar en su primer turno; Round Robin empieza a parecerse a FIFO.</span></div>
+                </div>
+                <p class="text-xs text-[#A0A0A0] leading-relaxed">No hay un <code class="font-mono text-[#FFE64D]">Q</code> que sea siempre el mejor: depende de los trabajos. En el simulador puedes cambiarlo con <code class="font-mono text-[#FFE64D]">−</code> y <code class="font-mono text-[#FFE64D]">+</code> o escribir otro número. Si un proceso nuevo llega justo cuando otro agota su turno, aquí el recién llegado se pone primero en la fila y después vuelve el proceso que agotó <code class="font-mono text-[#FFE64D]">Q</code>.</p>
+            </section>
+
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 sm:p-6 space-y-3">
+                <h3 class="text-sm font-bold text-[#F5F5F5]">Receta para resolver cualquier ejercicio</h3>
+                <ol class="list-decimal pl-5 space-y-2 text-xs text-[#A0A0A0] leading-relaxed">
+                    <li>Anota el <code class="font-mono text-[#FFE64D]">AT</code> y el <code class="font-mono text-[#FFE64D]">BT</code> de cada proceso.</li>
+                    <li>Empieza el reloj en <code class="font-mono text-[#FFE64D]">t = 0</code>. Si nadie llegó, dibuja <code class="font-mono text-[#FFE64D]">IDLE</code> hasta el próximo <code class="font-mono text-[#FFE64D]">AT</code>.</li>
+                    <li>Aplica la regla del algoritmo para elegir un proceso. En SRTF vuelve a mirar cuando llegue uno nuevo; en Round Robin usa el límite <code class="font-mono text-[#FFE64D]">Q</code>.</li>
+                    <li>Dibuja un bloque por cada tramo que usa la CPU y escribe el tiempo al principio y al final del bloque.</li>
+                    <li>Cuando un proceso termina, su último número del Gantt es su <code class="font-mono text-[#FFE64D]">CT</code>. Después calcula <code class="font-mono text-[#FFE64D]">TAT = CT - AT</code> y <code class="font-mono text-[#FFE64D]">WT = TAT - BT</code>.</li>
+                    <li>Al final suma los <code class="font-mono text-[#FFE64D]">WT</code> y divide entre la cantidad de procesos para hallar <code class="font-mono text-[#FFE64D]">WT_promedio</code>. Repite con los <code class="font-mono text-[#FFE64D]">TAT</code> para hallar <code class="font-mono text-[#FFE64D]">TAT_promedio</code>.</li>
+                </ol>
+                <p class="rounded-lg bg-[#0A0A0A] border border-[#2A2A2A] p-3 text-xs text-[#FFE64D]">Pista para revisar: para cada proceso, <code class="font-mono text-[#FFE64D]">TAT</code> debe ser igual a <code class="font-mono text-[#FFE64D]">BT + WT</code>.</p>
+            </section>
+
+            <!-- Atajos -->
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <h3 class="text-sm font-bold text-[#F5F5F5]">Atajos de teclado</h3>
+                    <button onclick="switchMainTab('simulator');startTour()" class="px-3 py-1.5 text-xs font-bold rounded-lg bg-[#FFD600] text-[#0A0A0A]">Iniciar tour guiado</button>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs text-[#A0A0A0]">
+                    <div><kbd class="px-1.5 py-0.5 rounded bg-[#0A0A0A] border border-[#2A2A2A] text-[#FFD600] font-mono">Espacio</kbd> Reproducir / pausar</div>
+                    <div><kbd class="px-1.5 py-0.5 rounded bg-[#0A0A0A] border border-[#2A2A2A] text-[#FFD600] font-mono">→</kbd> Paso +1</div>
+                    <div><kbd class="px-1.5 py-0.5 rounded bg-[#0A0A0A] border border-[#2A2A2A] text-[#FFD600] font-mono">R</kbd> Reiniciar</div>
+                    <div><kbd class="px-1.5 py-0.5 rounded bg-[#0A0A0A] border border-[#2A2A2A] text-[#FFD600] font-mono">1–3</kbd> FIFO / SJF / RP</div>
+                </div>
+            </section>
+
+            <!-- Fórmulas Clave -->
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-6 space-y-4">
+                <h3 class="text-sm font-bold text-[#F5F5F5]">Fórmulas Clave (con un ejemplo simple)</h3>
+                <p class="text-xs text-[#A0A0A0]">
+                    Imagina un proceso <strong class="text-[#F5F5F5]">P2</strong> con <code class="font-mono text-[#FFD600]">AT = 1</code>, <code class="font-mono text-[#FFD600]">BT = 3</code> y cuyo último bloque en el Gantt termina en <code class="font-mono text-[#FFD600]">CT = 9</code>:
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
+                    <div class="p-4 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A]">
+                        <span class="font-bold text-[#FFD600] block">Finalización (CT)</span>
+                        <code class="font-mono text-[#F5F5F5] block mt-1">Último instante del Gantt</code>
+                        <span class="text-[#A0A0A0] block mt-1">Ejemplo: <strong class="text-[#F5F5F5]">CT(P2) = 9</strong></span>
+                    </div>
+                    <div class="p-4 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A]">
+                        <span class="font-bold text-[#FFD600] block">Retorno (TAT)</span>
+                        <code class="font-mono text-[#F5F5F5] block mt-1">TAT = CT - AT</code>
+                        <span class="text-[#A0A0A0] block mt-1">Ejemplo: 9 - 1 = <strong class="text-[#F5F5F5]">8 u</strong></span>
+                    </div>
+                    <div class="p-4 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A]">
+                        <span class="font-bold text-[#FFD600] block">Espera (WT)</span>
+                        <code class="font-mono text-[#F5F5F5] block mt-1">WT = TAT - BT</code>
+                        <span class="text-[#A0A0A0] block mt-1">Ejemplo: 8 - 3 = <strong class="text-[#F5F5F5]">5 u</strong></span>
+                    </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                    <div class="p-4 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A]">
+                        <span class="font-bold text-[#FFD600] block">Promedio de espera</span>
+                        <code class="font-mono text-[#F5F5F5] block mt-1">WT_promedio = (suma de todos los WT) / cantidad de procesos</code>
+                    </div>
+                    <div class="p-4 rounded-xl bg-[#0A0A0A] border border-[#2A2A2A]">
+                        <span class="font-bold text-[#FFD600] block">Promedio de retorno</span>
+                        <code class="font-mono text-[#F5F5F5] block mt-1">TAT_promedio = (suma de todos los TAT) / cantidad de procesos</code>
+                    </div>
+                </div>
+                <p class="text-xs text-[#A0A0A0]">Consejo: primero encuentra el orden de ejecución y dibuja el Gantt. Después obtén <code class="font-mono text-[#FFE64D]">CT</code>, calcula <code class="font-mono text-[#FFE64D]">TAT</code> y finalmente <code class="font-mono text-[#FFE64D]">WT</code>.</p>
+            </section>
+
+            <!-- Preguntas de Defensa -->
+            <section class="bg-[#141414] rounded-2xl border border-[#2A2A2A] p-6 space-y-3">
+                <h3 class="text-sm font-bold text-[#F5F5F5]">Preguntas típicas de defensa</h3>
+                <details class="group rounded-xl border border-[#2A2A2A] p-3"><summary class="cursor-pointer text-xs font-semibold text-[#F5F5F5]">¿Por qué FIFO nunca expropia?</summary><p class="mt-2 text-xs text-[#A0A0A0] leading-relaxed">Porque su criterio es puramente de cola de entrada (First-In, First-Out): quien entra a la CPU la conserva hasta terminar su ráfaga, aunque lleguen procesos más cortos detrás.</p></details>
+                <details class="group rounded-xl border border-[#2A2A2A] p-3"><summary class="cursor-pointer text-xs font-semibold text-[#F5F5F5]">¿Qué cambia entre SJF No Expropiativo y Expropiativo (SRTF)?</summary><p class="mt-2 text-xs text-[#A0A0A0] leading-relaxed">En SJF clásico la decisión ocurre solo cuando la CPU queda libre. En SRTF se evalúa en cada llegada: si el proceso nuevo tiene menor ráfaga que lo que le resta al actual, lo desaloja de inmediato.</p></details>
+                <details class="group rounded-xl border border-[#2A2A2A] p-3"><summary class="cursor-pointer text-xs font-semibold text-[#F5F5F5]">¿Cómo funciona RP (Round Robin) y qué pasa si Q es muy grande o muy pequeño?</summary><p class="mt-2 text-xs text-[#A0A0A0] leading-relaxed">RP asigna turnos iguales de tamaño Quantum (Q). Si Q es enorme, se comporta igual que FIFO; si Q es muy pequeño, mejora la respuesta pero multiplica los cambios de contexto.</p></details>
+                <details class="group rounded-xl border border-[#2A2A2A] p-3"><summary class="cursor-pointer text-xs font-semibold text-[#F5F5F5]">¿Qué ocurre en RP si un proceso llega en el mismo segundo en que otro agota su Quantum?</summary><p class="mt-2 text-xs text-[#A0A0A0] leading-relaxed">Convención del simulador: el proceso recién llegado entra primero a la cola de listos y el proceso que agotó su Quantum se reencola inmediatamente detrás.</p></details>
+            </section>
+        </div>
+    </main>
+
+    <!-- MODAL EXPORTAR -->
+    <div id="export-modal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onclick="if(event.target===this)closeExport()">
+        <div class="bg-[#141414] w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl border border-[#2A2A2A] p-6 space-y-5 max-h-[90vh] overflow-y-auto shadow-[0_0_40px_rgba(0,0,0,0.85)]">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-[#F5F5F5] flex items-center gap-2">
+                    <i data-lucide="download" class="w-4 h-4 text-[#FFD600]"></i>
+                    Exportar resultados
+                </h3>
+                <button onclick="closeExport()" class="p-1 text-[#A0A0A0] hover:text-[#F5F5F5]" aria-label="Cerrar">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+            </div>
+            <div class="space-y-1.5">
+                <label class="text-[11px] font-semibold text-[#A0A0A0]">Formato del CSV</label>
+                <select id="exp-fmt" class="w-full text-xs bg-[#0A0A0A] text-[#F5F5F5] border border-[#2A2A2A] rounded-lg px-3 py-2.5 focus:outline-none focus:border-[#FFD600]">
+                    <option value="excel">Excel en español (separador ; y decimales con coma)</option>
+                    <option value="intl">Internacional (separador , y decimales con punto)</option>
+                </select>
+            </div>
+            <div class="space-y-2.5 text-xs text-[#A0A0A0]">
+                <label class="flex items-center gap-2.5"><input type="checkbox" id="exp-params" checked class="accent-[#FFD600]"> Parámetros (algoritmo, quantum, tiempo total)</label>
+                <label class="flex items-center gap-2.5"><input type="checkbox" id="exp-procs" checked class="accent-[#FFD600]"> Resultados por proceso + promedios</label>
+                <label class="flex items-center gap-2.5"><input type="checkbox" id="exp-gantt" checked class="accent-[#FFD600]"> Bloques del diagrama de Gantt</label>
+                <label class="flex items-center gap-2.5"><input type="checkbox" id="exp-compare" checked class="accent-[#FFD600]"> Comparativa FIFO / SJF / SRTF / RP</label>
+                <label class="flex items-center gap-2.5"><input type="checkbox" id="exp-timeline" checked class="accent-[#FFD600]"> Traza de Terminal Narradora</label>
+            </div>
+            <div class="space-y-2.5">
+                <span class="text-[11px] font-mono uppercase tracking-wider text-[#FFD600] block font-bold">Documentos principales</span>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                    <button onclick="exportXLSX()" class="py-2.5 px-3 bg-[#FFD600] hover:bg-[#FFE64D] text-[#0A0A0A] text-xs font-bold rounded-xl flex items-center justify-center gap-1.5">
+                        <i data-lucide="sheet" class="w-4 h-4"></i>Excel (.xlsx)
+                    </button>
+                    <button onclick="exportPDF()" class="py-2.5 px-3 bg-rose-500 hover:bg-rose-400 text-white text-xs font-bold rounded-xl flex items-center justify-center gap-1.5">
+                        <i data-lucide="file-text" class="w-4 h-4"></i>PDF (.pdf)
+                    </button>
+                    <button onclick="exportWord()" class="py-2.5 px-3 bg-sky-500 hover:bg-sky-400 text-[#0A0A0A] text-xs font-bold rounded-xl flex items-center justify-center gap-1.5">
+                        <i data-lucide="file-type" class="w-4 h-4"></i>Word (.docx)
+                    </button>
+                </div>
+                <span class="text-[11px] font-mono uppercase tracking-wider text-[#A0A0A0] block pt-1">Otros formatos</span>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    <button onclick="exportPNG()" class="py-2 px-2.5 bg-[#1C1C1C] hover:bg-[#2A2A2A] text-[#F5F5F5] border border-[#2A2A2A] text-xs font-semibold rounded-xl">Imagen PNG</button>
+                    <button onclick="doExport('report')" class="py-2 px-2.5 bg-[#1C1C1C] hover:bg-[#2A2A2A] text-[#F5F5F5] border border-[#2A2A2A] text-xs font-semibold rounded-xl">Reporte .md</button>
+                    <button onclick="doExport('csv')" class="py-2 px-2.5 bg-[#0A0A0A] hover:bg-[#1C1C1C] text-[#F5F5F5] border border-[#2A2A2A] text-xs font-semibold rounded-xl">CSV</button>
+                    <button onclick="doExport('json')" class="py-2 px-2.5 bg-[#0A0A0A] hover:bg-[#1C1C1C] text-[#F5F5F5] border border-[#2A2A2A] text-xs font-semibold rounded-xl">JSON</button>
+                </div>
+                <button onclick="doExport('copy')" class="w-full py-2 text-xs font-semibold rounded-xl border border-[#2A2A2A] text-[#A0A0A0] hover:text-[#FFD600] hover:bg-[#1C1C1C]">Copiar tabla al portapapeles</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toasts -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================== -->
+    <!-- LÓGICA JAVASCRIPT                          -->
+    <!-- ========================================== -->
+    <script src="https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js"></script>
+    <script src="js/state.js"></script>
+    <script src="js/ui.js"></script>
+    <script src="js/processes.js"></script>
+    <script src="js/algorithms.js"></script>
+    <script src="js/playback.js"></script>
+    <script src="js/export.js"></script>
+    <script src="js/export-xlsx.js"></script>
+    <script src="js/export-docs.js"></script>
+    <script src="js/compare.js"></script>
+    <script src="js/tour.js"></script>
+    <script src="js/main.js"></script>
+</body>
+</html>
