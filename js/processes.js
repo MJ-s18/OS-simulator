@@ -87,7 +87,11 @@ function generateRandomProcesses() {
 function renderProcessList() {
     const tbody = document.getElementById('process-list-body');
     const nameInput = document.getElementById('input-name');
-    if (nameInput) nameInput.placeholder = `P${processes.length + 1}`;
+    if (nameInput) {
+        let nextId = 1;
+        while (processes.some(p => p.id.toLowerCase() === `p${nextId}`)) nextId++;
+        nameInput.placeholder = `P${nextId}`;
+    }
     if (!tbody) return;
 
     if (processes.length === 0) {
@@ -122,12 +126,14 @@ function renderProcessList() {
 function addProcess(e) {
     e.preventDefault();
     const nameInput = document.getElementById('input-name');
-    const id = nameInput.value.trim() || `P${processes.length + 1}`;
+    let n = 1;
+    while (processes.some(p => p.id.toLowerCase() === `p${n}`)) n++;
+    const id = nameInput.value.trim() || `P${n}`;
     const arrival = Math.min(100, Math.max(0, parseInt(document.getElementById('input-arrival').value, 10) || 0));
     const burst = Math.min(50, Math.max(1, parseInt(document.getElementById('input-burst').value, 10) || 1));
     if (processes.length >= MAX_PROCS) return showToast(`Máximo ${MAX_PROCS} procesos`, 'error');
     if (processes.some(p => p.id.toLowerCase() === id.toLowerCase())) return showToast(`Ya existe un proceso "${id}". Usa otro ID.`, 'error');
-    const color = PALETTE[processes.length % PALETTE.length];
+    const color = PALETTE.find(c => !processes.some(p => p.color === c)) || PALETTE[processes.length % PALETTE.length];
     processes.push({ id, arrival, burst, color });
     nameInput.value = '';
     saveProcesses();
@@ -173,7 +179,7 @@ function onDataChanged() {
     stopRacePlayback();
     renderProcessList();
     renderRaceProcessChips();
-    recomputeAndRender(true);
+    recomputeAndRender(false);
     if (activeMainTab === 'race') recomputeRace(true);
     if (activeMainTab === 'compare') renderComparison();
 }
@@ -210,7 +216,7 @@ function setMode(mode) {
     updateModeUI();
     renderProcessList();
     renderRaceProcessChips();
-    recomputeAndRender(true);
+    recomputeAndRender(false);
     if (activeMainTab === 'race') recomputeRace(true);
     if (activeMainTab === 'compare') renderComparison();
     showToast(mode === 'demo' ? 'Modo Ejemplos Didácticos' : 'Modo Mis datos');
