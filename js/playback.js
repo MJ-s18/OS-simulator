@@ -1,5 +1,5 @@
 /* Controles de reproducción, Terminal Didáctica Narradora, Ciclo de Vida y Gantt */
-function recomputeAndRender(jumpToEnd = true) {
+function recomputeAndRender(jumpToEnd = false) {
     try { localStorage.setItem(CFG_KEY, JSON.stringify({ activeAlgo, config })); } catch (e) {}
     terminalClearedAt = -1;
     simResult = runScheduler(activeAlgo, processes, config);
@@ -319,7 +319,7 @@ function renderGantt() {
 
         return `
             <div class="gantt-block h-14 flex items-center justify-center font-mono text-sm font-bold border-r last:border-r-0 select-none transition-all duration-150 cursor-pointer ${extraClass} ${ringClass}"
-                 style="width: ${dur * UNIT}px; ${bgStyle}" title="${isIdle ? 'IDLE' : b.id}: ${b.start}→${b.end}" onclick="showBlock('${isIdle ? 'IDLE' : escHtml(b.id)}', ${b.start}, ${b.end})">
+                 style="width: ${dur * UNIT}px; ${bgStyle}" title="${isIdle ? 'IDLE' : escHtml(b.id)}: ${b.start}→${b.end}" data-id="${isIdle ? 'IDLE' : escHtml(b.id)}" onclick="showBlock(this.dataset.id, ${b.start}, ${b.end})">
                 <span class="truncate px-1.5">${isIdle ? 'IDLE' : escHtml(b.id)}</span>
                 <div class="gantt-tooltip absolute bottom-full left-1/2 mb-2 z-30 bg-[#0A0A0A] text-[#F5F5F5] border border-[#FFD600]/60 text-[11px] font-sans rounded-lg px-3 py-2 shadow-xl whitespace-nowrap">
                     <div class="font-bold font-mono text-[#FFD600]">${isIdle ? 'CPU Libre (IDLE)' : `Proceso ${escHtml(b.id)}`}</div>
@@ -355,7 +355,7 @@ function showBlock(id, a, b) {
     if (!detailEl) return;
     detailEl.innerHTML = id === 'IDLE'
         ? `<strong class="text-[#FFD600]">CPU libre (IDLE)</strong> de t=${a} a t=${b} (${b - a} u.t.): ningún proceso estaba disponible.`
-        : `<strong class="text-[#FFD600]">${id}</strong> ejecutó en CPU de t=${a} a t=${b} (${b - a} u.t.).`;
+        : `<strong class="text-[#FFD600]">${escHtml(id)}</strong> ejecutó en CPU de t=${a} a t=${b} (${b - a} u.t.).`;
 }
 
 function renderMetricsAndTable() {
@@ -365,10 +365,13 @@ function renderMetricsAndTable() {
     const cpuEl = document.getElementById('kpi-cpu');
     const thrEl = document.getElementById('kpi-throughput');
 
-    if (wtEl) wtEl.textContent = avgWT.toFixed(2);
-    if (tatEl) tatEl.textContent = avgTAT.toFixed(2);
-    if (cpuEl) cpuEl.textContent = `${cpuUtil.toFixed(1)}%`;
-    if (thrEl) thrEl.textContent = throughput.toFixed(2);
+    const fin = simResult.stats.length > 0 && currentTime >= simResult.metrics.totalTime;
+    if (wtEl) wtEl.textContent = fin ? avgWT.toFixed(2) : '—';
+    if (tatEl) tatEl.textContent = fin ? avgTAT.toFixed(2) : '—';
+    if (cpuEl) cpuEl.textContent = fin ? `${cpuUtil.toFixed(1)}%` : '—';
+    if (thrEl) thrEl.textContent = fin ? throughput.toFixed(2) : '—';
 
-    renderDidacticResultsTable(simResult);
+    renderDidacticResultsTable({ ...simResult, stats: simResult.stats.filter(s => s.finish <= currentTime) });
+    const foot = document.getElementById('results-table-foot');
+    if (!fin && foot) foot.innerHTML = '';
 }
