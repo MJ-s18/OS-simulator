@@ -1,3 +1,4 @@
+
 # Bitácora Técnica y Protocolo de Colaboración Multi-IA — Proyecto `OS`
 
 > [!IMPORTANT]
@@ -218,3 +219,38 @@
 #### 3. Notas de relevo
 - Las explicaciones por algoritmo usan elementos `<details>` para permitir estudiar cada tema por separado y mantener compacta la Guía al abrirla.
 - Mantener los ejemplos alineados con `AT`, `BT`, `CT`, `TAT`, `WT` y la convención de cola de RP del simulador.
+
+### Entrada #08 — Correcciones de Revisión del Simulador
+
+- **Agente / IA:** OpenAI Codex (GPT-6)
+- **Fecha:** `2026-12-11`
+- **Objetivo:** Aplicar y comprobar las ocho correcciones entregadas en `correcciones_os_simulator.md`.
+
+#### 1. Correcciones aplicadas
+1. FIFO anuncia empates de `AT` y explica el desempate por orden de lista.
+2. La tarjeta de SJF limita la afirmación de espera mínima a la variante expropiativa SRTF.
+3. La simulación comienza en `t=0`: KPIs muestran `—`, la tabla enseña solo procesos terminados y los promedios aparecen al final.
+4. Los IDs automáticos reutilizan el menor `P<n>` libre; los colores reutilizan el primer color disponible. El placeholder del formulario refleja ese próximo ID.
+5. El contador de Carrera 3x usa el texto **Terminados**.
+6. Todas las variantes empatadas en la métrica activa aparecen como **Ganador**.
+7. El título del gráfico incluye espera, retorno y respuesta promedio; el gráfico ya muestra las tres series.
+8. Los bloques Gantt pasan el ID por `data-id` y el detalle escapa el nombre para admitir apóstrofos como `P'1`.
+9. Se añadió el comportamiento a `DOCUMENTACION.md`.
+
+#### 2. Archivos modificados
+- `js/algorithms.js`
+- `index.html`
+- `js/playback.js`
+- `js/processes.js`
+- `js/compare.js`
+- `DOCUMENTACION.md`
+- `BITACORA.md`
+
+#### 3. Verificación
+- `node --check` pasó para todos los módulos JavaScript.
+- Una prueba funcional aislada verificó los ocho puntos: empate FIFO, guía SJF/SRTF, métricas y filas progresivas, reutilización de ID/color, rótulo de carrera, empate SJF/SRTF como ganadores, título/series del gráfico y render del ID `P'1`.
+- No se agregó Prioridad: la nota de revisión indica dejarla fuera salvo que la materia la solicite.
+
+#### 4. Handoff
+- Esta carpeta no contiene `.git` ni un remoto; no hay estado local que comparar contra GitHub ni se publicaron cambios.
+- Para vincular la copia se necesita clonar el repositorio correcto o inicializar Git con la URL del remoto esperado.
