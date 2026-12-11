@@ -4,6 +4,13 @@ Guía práctica diseñada para estudiar **Planificación de CPU** con **FIFO**, 
 
 La interfaz usa espacios amplios entre secciones, el editor de procesos en formato compacto y tablas que ajustan el texto en escritorio y permiten desplazamiento horizontal en pantallas pequeñas. La Terminal Narradora mantiene su presentación propia.
 
+### Comportamiento de resultados y comparativa
+- En el modo paso a paso, la tabla muestra solo los procesos que ya terminaron. Los promedios y métricas globales se revelan al completar la simulación; **Reiniciar** vuelve a dejar la tabla vacía y los valores como `—`.
+- Si se elimina un ID automático (por ejemplo, `P1`), el siguiente proceso sin nombre reutiliza el menor número libre y el color que haya quedado disponible.
+- En FIFO, el narrador anuncia explícitamente cuando varios procesos comparten el mismo `AT` y aclara que se atiende primero el que aparece antes en la lista.
+- En la comparativa, todas las variantes que empatan en la métrica seleccionada reciben la marca **Ganador**. En Carrera 3x, el contador se llama **Terminados**.
+- El Gantt pasa el ID del proceso mediante un atributo de datos y escapa el nombre al mostrar su detalle; esto permite nombres con apóstrofos, como `P'1`.
+
 ---
 
 ## Parte 1: Guía de Uso del Simulador Web
