@@ -22,7 +22,7 @@ function selectAlgorithm(algo) {
     }
 
     renderAlgoOptions();
-    recomputeAndRender(true);
+    recomputeAndRender(false);
     if (typeof lucide !== 'undefined') lucide.createIcons();
 }
 
@@ -55,7 +55,7 @@ function syncPreemptiveControls() {
 function togglePreemptive(checked) {
     config.preemptive = Boolean(checked);
     renderAlgoOptions();
-    recomputeAndRender(true);
+    recomputeAndRender(false);
     if (activeMainTab === 'race') recomputeRace(true);
     if (activeMainTab === 'compare') renderComparison();
 }
@@ -63,7 +63,7 @@ function togglePreemptive(checked) {
 function setQuantum(val) {
     config.rpQuantum = Math.min(20, Math.max(1, parseInt(val, 10) || 2));
     renderAlgoOptions();
-    recomputeAndRender(true);
+    recomputeAndRender(false);
     if (activeMainTab === 'race') recomputeRace(true);
     if (activeMainTab === 'compare') renderComparison();
 }
@@ -215,9 +215,10 @@ function runScheduler(algoRaw, procList, cfg) {
                 currentProc = available[0] || null;
                 if (currentProc) {
                     const others = available.slice(1);
-                    const reason = others.length > 0
-                        ? `Se selecciona ${currentProc.id} porque su AT=${currentProc.arrival} es anterior a [${others.map(o => `${o.id}: AT=${o.arrival}`).join(', ')}]`
-                        : `Se selecciona ${currentProc.id} (AT=${currentProc.arrival}, BT=${currentProc.burst}u) por orden FIFO`;
+                    const empate = others.some(o => o.arrival === currentProc.arrival);
+                    const reason = empate
+                        ? `Se selecciona ${currentProc.id}: empata en AT=${currentProc.arrival} y está primero en la lista`
+                        : `Se selecciona ${currentProc.id} (AT=${currentProc.arrival}, BT=${currentProc.burst}u) por orden de llegada`;
                     terminalEvents.push({ type: 'decision', text: reason });
                     plainNotes.push(reason);
                 }
